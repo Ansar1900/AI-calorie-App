@@ -1,0 +1,9 @@
+streamlit==1.32.2
+openai-whisper==20231117
+torch
+sounddevice
+scipy
+spacy==3.7.2
+requests
+pandas
+numpy
