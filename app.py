@@ -7,18 +7,14 @@ import tempfile
 import re
 import os
 
-# -------------------------------
-# Load Whisper Model (only once)
-# -------------------------------
+
 @st.cache_resource
 def load_model():
     return whisper.load_model("base")
 
 model = load_model()
 
-# -------------------------------
-# Simple Calorie Database (MVP)
-# -------------------------------
+
 calorie_database = {
     "boiled egg": 78,
     "egg": 78,
@@ -45,67 +41,86 @@ calorie_database = {
     "pasta": 220,
 }
 
-# -------------------------------
-# Function: Extract quantity + food
-# -------------------------------
 def parse_food_input(text):
     text = text.lower()
     items_found = []
     total_calories = 0
 
     for food in calorie_database:
-        if food in text:
+        # Match singular or plural (egg / eggs)
+        food_pattern = food + "s?"  
 
-            # Match quantity like "2 eggs"
-            pattern = r'(\d+)\s+' + re.escape(food)
-            match = re.search(pattern, text)
+        # Match formats:
+        # 1) 2 egg
+        # 2) egg 2
+        # 3) 2 eggs
+        # 4) eggs 2
+        pattern = rf'(\d+)\s*{food_pattern}|{food_pattern}\s*(\d+)'
 
-            quantity = int(match.group(1)) if match else 1
-            calories = calorie_database[food] * quantity
+        match = re.search(pattern, text)
 
-            items_found.append((food, quantity, calories))
-            total_calories += calories
+        if match:
+            quantity = int(match.group(1) or match.group(2))
+        elif re.search(food_pattern, text):
+            quantity = 1
+        else:
+            continue
+
+        calories = calorie_database[food] * quantity
+        items_found.append((food, quantity, calories))
+        total_calories += calories
 
     return items_found, total_calories
 
 
-# -------------------------------
-# Streamlit UI
-# -------------------------------
+
 st.set_page_config(page_title="AI Calorie Checker", page_icon="🥗")
 
 st.title("🥗 AI Calorie / Fitness Checker Buddy")
 st.markdown("Estimate your meal calories using **Text or Voice Input**")
 
-# --------------------------------
-# TEXT INPUT SECTION
-# --------------------------------
+
+
 st.subheader("📝 Text Input")
 
-text_input = st.text_input("Enter your meal (Example: 2 boiled eggs and latte)")
+text_input = st.text_input(
+    "Enter your meal (Example: 2 boiled eggs and latte)",
+    placeholder="Type your meal and press Enter..."
+)
 
-if st.button("Check Calories (Text)"):
-    if text_input.strip() == "":
-        st.warning("Please enter a meal description.")
+if text_input.strip() != "":
+    items, total = parse_food_input(text_input)
+
+    st.write("### 🔎 Recognized Text:")
+    st.write(text_input)
+
+    if items:
+        st.write("### 🍽 Meal Summary:")
+        st.write("You are having:")
+
+        for food, qty, cal in items:
+            st.write(f"👉 {food.title()} (x{qty}) → {cal} kcal")
+
+        st.success(f"🔥 Total Estimated Calories: {total} kcal")
     else:
-        items, total = parse_food_input(text_input)
+        st.error("No food items recognized from database.")
 
         st.write("### 🔎 Recognized Text:")
         st.write(text_input)
 
         if items:
-            st.write("### 📊 Calories Breakdown:")
-            for food, qty, cal in items:
-                st.write(f"• {food.title()} (x{qty}) → {cal} kcal")
+            st.write("### 🍽 Meal Summary:")
+            st.write("You are having:")
 
-            st.success(f"🔥 Total Calories: {total} kcal")
+            for food, qty, cal in items:
+                st.write(f"👉 {food.title()} (x{qty}) → {cal} kcal")
+
+            st.success(f"🔥 Total Estimated Calories: {total} kcal")
         else:
+            st.error("No food items recognized from database.")
             st.error("No food items recognized from database.")
 
 
-# --------------------------------
-# VOICE INPUT SECTION
-# --------------------------------
 st.subheader("🎤 Voice Input (5 Seconds Recording)")
 
 if st.button("Record Voice"):
@@ -146,8 +161,6 @@ if st.button("Record Voice"):
         pass
 
 
-# --------------------------------
-# Footer
-# --------------------------------
+
 st.markdown("---")
 st.caption("Built by Ansar AI/ML Intern | Calorie Checker MVP Demo")
